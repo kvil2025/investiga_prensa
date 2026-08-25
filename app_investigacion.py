@@ -6,19 +6,19 @@ import urllib.parse
 from datetime import datetime
 
 st.set_page_config(
-    page_title="Investigador de Prensa - El Mercurio (Emol)",
-    page_icon="📰",
+    page_title="Buscador de papa para MENI - El Mercurio (Emol)",
+    page_icon="🥔",
     layout="wide"
 )
 
 st.sidebar.title("🧭 Menú de Navegación")
-menu = st.sidebar.radio("Ir a:", ["🔍 Buscador El Mercurio (Emol)", "📦 Guía para Compartir (Nube)"])
+menu = st.sidebar.radio("Ir a:", ["🔍 Buscador de papa para MENI", "📦 Guía para Compartir (Nube)"])
 
 # ---------------------------------------------------------
-# SECCIÓN 1: BUSCADOR EL MERCURIO (EMOL)
+# SECCIÓN 1: BUSCADOR DE PAPA PARA MENI (EMOL)
 # ---------------------------------------------------------
-if menu == "🔍 Buscador El Mercurio (Emol)":
-    st.title("🇨🇱 Investigador Verificado: El Mercurio / Emol (2015-Actualidad)")
+if menu == "🔍 Buscador de papa para MENI":
+    st.title("🥔 Buscador de papa para MENI - El Mercurio / Emol (2015-Actualidad)")
     st.markdown("Busca noticias con enlaces directos en el archivo histórico y actual de **El Mercurio**.")
 
     st.sidebar.header("🔍 Parámetros de Búsqueda")
