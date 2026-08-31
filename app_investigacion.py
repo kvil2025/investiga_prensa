@@ -8,7 +8,7 @@ import io
 import openpyxl
 
 st.set_page_config(
-    page_title="Investigador Prensa Chile - Emol & La Tercera",
+    page_title="Investigador Prensa Chile - Emol, La Tercera & LUN",
     page_icon="🇨🇱",
     layout="wide"
 )
@@ -17,7 +17,7 @@ st.sidebar.title("🧭 Menú de Navegación")
 menu = st.sidebar.radio("Ir a:", [
     "🥔 Buscador Emol (El Mercurio)",
     "📰 Buscador La Tercera (2015-Actualidad)",
-    "🕐 Últimas Noticias La Tercera",
+    "🗞️ Buscador Las Últimas Noticias (LUN)",
     "📦 Guía para Compartir (Nube)"
 ])
 
@@ -75,7 +75,7 @@ def search_google_news(site: str, kw: str, yr: int, use_dt: bool, dt_str: str):
         for it in items:
             title = it.title.text.strip() if it.title else "Sin título"
             # limpiar sufijo
-            for suf in [" - La Tercera", " - Emol", " - BioBioChile", " - Cooperativa"]:
+            for suf in [" - La Tercera", " - Emol", " - BioBioChile", " - Cooperativa", " - LUN", " - Las Últimas Noticias"]:
                 if title.endswith(suf):
                     title = title[:-len(suf)].strip()
             link = it.link.text.strip() if it.link else "#"
@@ -87,38 +87,10 @@ def search_google_news(site: str, kw: str, yr: int, use_dt: bool, dt_str: str):
             res.append({"Fecha": fecha, "Medio": site, "Titular": title, "Enlace Directo": link})
         df = pd.DataFrame(res)
         # normalizar nombre medio
-        df["Medio"] = df["Medio"].replace({"emol.com": "El Mercurio (Emol)", "latercera.com": "La Tercera"})
+        df["Medio"] = df["Medio"].replace({"emol.com": "El Mercurio (Emol)", "latercera.com": "La Tercera", "lun.com": "Las Últimas Noticias (LUN)"})
         return df, None
     except Exception as e:
         return pd.DataFrame(), str(e)
-
-@st.cache_data(ttl=600, show_spinner=False)
-def fetch_ultimas_latercera():
-    """RSS oficial La Tercera - actualización cada 10 min."""
-    urls = ["https://www.latercera.com/arcio/rss/", "https://www.latercera.com/rss"]
-    for url in urls:
-        try:
-            r = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, timeout=12)
-            if r.status_code == 200:
-                soup = BeautifulSoup(r.content, 'xml')
-                items = soup.find_all('item')
-                rows = []
-                for it in items:
-                    title = it.title.text.strip() if it.title else "Sin título"
-                    link = it.link.text.strip() if it.link else "#"
-                    pub = it.pubDate.text.strip() if it.pubDate else ""
-                    try:
-                        fecha = pd.to_datetime(pub).strftime("%Y-%m-%d %H:%M")
-                    except Exception:
-                        fecha = pub
-                    cats = [c.text.strip() for c in it.find_all('category')]
-                    cat = cats[0] if cats else "General"
-                    rows.append({"Fecha": fecha, "Categoría": cat, "Titular": title, "Enlace Directo": link, "Categorias_raw": ", ".join(cats)})
-                df = pd.DataFrame(rows)
-                return df, None, url
-        except Exception as e:
-            continue
-    return pd.DataFrame(), "No se pudo conectar al RSS oficial", ""
 
 # ---------------------------------------------------------
 # SECCIÓN 1: BUSCADOR EMOL
@@ -199,51 +171,45 @@ elif menu == "📰 Buscador La Tercera (2015-Actualidad)":
             st.error(f"Error Excel: {e}")
 
 # ---------------------------------------------------------
-# SECCIÓN 3: ÚLTIMAS NOTICIAS LA TERCERA (RSS OFICIAL)
+# SECCIÓN 3: BUSCADOR LAS ÚLTIMAS NOTICIAS (LUN) — HISTÓRICO
 # ---------------------------------------------------------
-elif menu == "🕐 Últimas Noticias La Tercera":
-    st.title("🕐 Últimas Noticias — La Tercera (tiempo real)")
-    st.markdown("Fuente directa: **RSS oficial** `latercera.com/arcio/rss/` — se actualiza cada **10 min** (`@st.cache_data(ttl=600)`) sin tocar Google. Filtro por categoría + buscador por palabra clave local.")
-    df_ult, err, src = fetch_ultimas_latercera()
-    if err:
-        st.error(err)
-    if df_ult.empty:
-        st.warning("Sin datos del RSS oficial en este momento. Intenta recargar en 1 min.")
+elif menu == "🗞️ Buscador Las Últimas Noticias (LUN)":
+    st.title("🗞️ Investigador Las Últimas Noticias — LUN (2015-Actualidad)")
+    st.markdown("Busca con el **mismo motor** que Emol/La Tercera (Google News RSS → `site:lun.com`) + cache 1h + Excel con hipervínculos. Diario **Las Últimas Noticias** (www.lun.com).")
+    st.sidebar.header("🔍 Parámetros LUN")
+    keyword_lun = st.sidebar.text_input("Palabra clave:", value="violencia", key="kw_lun")
+    year_lun = st.sidebar.selectbox("Filtrar por Año exacto:", list(range(2026, 2014, -1)), key="y_lun")
+    use_exact_lun = st.sidebar.checkbox("Buscar en un día específico", key="chk_lun")
+    exact_date_lun = st.sidebar.date_input("Selecciona fecha exacta", value=datetime(2023, 3, 8), key="date_lun")
+    btn_lun = st.sidebar.button("🔎 Buscar en LUN", type="primary", use_container_width=True)
+    if "df_lun" not in st.session_state:
+        st.session_state.df_lun = pd.DataFrame()
+    if btn_lun:
+        if not keyword_lun.strip():
+            st.sidebar.warning("Ingresa palabra clave.")
+        else:
+            with st.spinner("Consultando Las Últimas Noticias (LUN)..."):
+                df, err = search_google_news("lun.com", keyword_lun.strip(), year_lun, use_exact_lun, exact_date_lun.strftime("%Y-%m-%d") if use_exact_lun else "")
+                if err:
+                    st.error(f"Error: {err}")
+                st.session_state.df_lun = df
+    df_res_lun = st.session_state.df_lun
+    c1, c2 = st.columns(2)
+    c1.metric("Resultados Verificados", len(df_res_lun))
+    c2.metric("Fuente", "Las Últimas Noticias (LUN)")
+    st.caption(f"Query: `site:lun.com {keyword_lun} after:{year_lun}-01-01 before:{year_lun}-12-31` — via news.google.com/rss (hl=es-419, gl=CL) | Nota: LUN tiene menor indexación que Emol/La Tercera — si buscas 'femicidio' y da 0, prueba 'violencia', 'policial', 'Chile'.")
+    st.divider()
+    st.subheader("📋 Tabla LUN — Histórico")
+    if df_res_lun.empty:
+        st.info("💡 Configura palabra/año y presiona **Buscar en LUN**. Tip: LUN indexa mejor términos generales (ej: 'violencia' dio 2 resultados vs 'femicidio' 0 en test 2020-2026).")
     else:
-        # Controles
-        colf1, colf2, colf3 = st.columns([2,2,1])
-        categorias = ["Todas"] + sorted(df_ult["Categoría"].dropna().unique().tolist())
-        cat_sel = colf1.selectbox("Filtrar por categoría", categorias)
-        kw_ult = colf2.text_input("Filtrar por palabra en titular", value="", placeholder="ej: Kast, Milei, Nacional")
-        colf3.metric("Total RSS", len(df_ult))
-        st.caption(f"Fuente: `{src}` — {len(df_ult)} noticias — categorías: {', '.join(sorted(df_ult['Categoría'].unique())[:8])}…")
-        df_show = df_ult.copy()
-        if cat_sel != "Todas":
-            df_show = df_show[df_show["Categoría"] == cat_sel]
-        if kw_ult.strip():
-            df_show = df_show[df_show["Titular"].str.contains(kw_ult.strip(), case=False, na=False)]
-        st.divider()
-        st.subheader(f"📋 Últimas: {len(df_show)} noticias" + (f" — {cat_sel}" if cat_sel!="Todas" else "") + (f" — filtro '{kw_ult}'" if kw_ult else ""))
-        # ordenar por fecha desc si parseable
+        st.dataframe(df_res_lun, column_config={"Enlace Directo": st.column_config.LinkColumn("Abrir Noticia", display_text="Abrir Enlace")}, use_container_width=True, hide_index=True)
         try:
-            df_show["_dt"] = pd.to_datetime(df_show["Fecha"], errors="coerce")
-            df_show = df_show.sort_values("_dt", ascending=False).drop(columns=["_dt"])
-        except Exception:
-            pass
-        df_view = df_show[["Fecha", "Categoría", "Titular", "Enlace Directo"]]
-        st.dataframe(df_view, column_config={"Enlace Directo": st.column_config.LinkColumn("Abrir Noticia", display_text="Abrir Enlace")}, use_container_width=True, hide_index=True)
-        c1b, c2b = st.columns(2)
-        if st.button("🔄 Refrescar ahora (limpiar cache)", use_container_width=True):
-            st.cache_data.clear()
-            st.rerun()
-        try:
-            xlsx = to_excel(df_view, "Ultimas La Tercera")
-            st.download_button("📥 Descargar Excel Últimas (hipervínculos)", data=xlsx, file_name="latercera_ultimas_noticias.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True, type="primary", key="dl_ult")
-            st.download_button("⬇️ CSV Últimas", data=df_view.to_csv(index=False, encoding="utf-8-sig"), file_name="latercera_ultimas.csv", mime="text/csv", use_container_width=True, key="csv_ult")
+            xlsx = to_excel(df_res_lun, "Resultados LUN")
+            st.download_button("📥 Descargar Excel LUN (hipervínculos)", data=xlsx, file_name=f"lun_historico_{keyword_lun.strip().replace(' ','_')}_{year_lun}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True, type="primary", key="dl_lun_hist")
+            st.download_button("⬇️ CSV", data=df_res_lun.to_csv(index=False, encoding="utf-8-sig"), file_name="lun_historico.csv", mime="text/csv", use_container_width=True, key="csv_lun_hist")
         except Exception as e:
             st.error(f"Error Excel: {e}")
-        with st.expander("🔍 Ver categorías completas raw"):
-            st.dataframe(df_show[["Fecha","Categoría","Categorias_raw","Titular"]], use_container_width=True, hide_index=True)
 
 # ---------------------------------------------------------
 # SECCIÓN 4: GUÍA PARA COMPARTIR EN NUBE
@@ -265,5 +231,5 @@ Tu app live: **https://investigaprensa-jqtvokkttgmpwq3fdxfcyt.streamlit.app/**
 
 ### Novedades de esta versión
 - **Buscador La Tercera histórico** (2015-Actualidad) — mismo motor RSS que Emol, con año/día exacto.
-- **Últimas Noticias La Tercera** — RSS oficial directo, filtro por categoría + palabra, cache 10 min.
+- **Buscador Las Últimas Noticias (LUN)** — histórico 2015-Actualidad vía `site:lun.com`, mismo motor Google News RSS + cache 1h.
 """)
