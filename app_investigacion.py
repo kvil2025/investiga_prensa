@@ -233,8 +233,8 @@ elif menu == "🗞️ Buscador Las Últimas Noticias (LUN)":
     st.title("🗞️ Investigador Las Últimas Noticias — LUN (2015-Actualidad)")
     st.markdown("Busca con el **mismo motor** que Emol/La Tercera (Google News RSS → `site:lun.com`) + cache 1h + Excel con hipervínculos. Diario **Las Últimas Noticias** (www.lun.com).")
     st.sidebar.header("🔍 Parámetros LUN")
-    keyword_lun = st.sidebar.text_input("Palabra clave:", value="femicidio", key="kw_lun")
-    year_lun = st.sidebar.selectbox("Filtrar por Año exacto:", list(range(2026, 2014, -1)), key="y_lun")
+    keyword_lun = st.sidebar.text_input("Palabra clave:", value="mar", key="kw_lun")
+    year_lun = st.sidebar.selectbox("Filtrar por Año exacto:", list(range(2026, 2014, -1)), index=3, key="y_lun")
     use_exact_lun = st.sidebar.checkbox("Buscar en un día específico", key="chk_lun")
     exact_date_lun = st.sidebar.date_input("Selecciona fecha exacta", value=datetime(2023, 3, 8), key="date_lun")
     btn_lun = st.sidebar.button("🔎 Buscar en LUN", type="primary", use_container_width=True)
@@ -253,11 +253,15 @@ elif menu == "🗞️ Buscador Las Últimas Noticias (LUN)":
     c1, c2 = st.columns(2)
     c1.metric("Resultados Verificados", len(df_res_lun))
     c2.metric("Fuente", "Las Últimas Noticias (LUN)")
-    st.caption(f"Query: `site:lun.com {keyword_lun} after:{year_lun}-01-01 before:{year_lun}-12-31` — via news.google.com/rss (hl=es-419, gl=CL)")
+    st.caption(f"Query: `site:lun.com {keyword_lun} after:{year_lun}-01-01 before:{year_lun}-12-31` — via news.google.com/rss (hl=es-419, gl=CL) | ⚠️ LUN 2026 está poco indexado en Google News (0 para 'mar' en 2026, 10 en 2023) — si da 0, prueba 2023/2024.")
     st.divider()
     st.subheader("📋 Tabla LUN — Histórico")
     if df_res_lun.empty:
-        st.info("💡 Configura palabra/año y presiona **Buscar en LUN**.")
+        st.info("💡 Configura palabra/año y presiona **Buscar en LUN**. Si 2026 da 0, cambia a **2023** (ej: 'mar' 2023 = 10 resultados) — LUN indexa con retraso vs Emol/La Tercera.")
+        if not df_res_lun.empty or True:
+            # sugerencia si año es 2026
+            if year_lun == 2026:
+                st.warning("LUN 2026 casi sin indexación (6 para 'Chile', 0 para 'mar/violencia/femicidio'). Google News aún no indexa LUN 2026 completo — prueba 2023-2024.")
     else:
         st.dataframe(df_res_lun, column_config={"Enlace Directo": st.column_config.LinkColumn("Abrir Noticia", display_text="Abrir Enlace")}, use_container_width=True, hide_index=True)
         try:
