@@ -233,21 +233,13 @@ elif menu == "🗞️ Buscador Las Últimas Noticias (LUN)":
     st.title("🗞️ Investigador Las Últimas Noticias — LUN (2015-Actualidad)")
     st.markdown("Busca con el **mismo motor** que Emol/La Tercera (Google News RSS → `site:lun.com`) + cache 1h + Excel con hipervínculos. Diario **Las Últimas Noticias** (www.lun.com).")
     st.sidebar.header("🔍 Parámetros LUN")
-    keyword_lun = st.sidebar.text_input("Palabra clave:", value="violencia", key="kw_lun")
+    keyword_lun = st.sidebar.text_input("Palabra clave:", value="femicidio", key="kw_lun")
     year_lun = st.sidebar.selectbox("Filtrar por Año exacto:", list(range(2026, 2014, -1)), key="y_lun")
     use_exact_lun = st.sidebar.checkbox("Buscar en un día específico", key="chk_lun")
     exact_date_lun = st.sidebar.date_input("Selecciona fecha exacta", value=datetime(2023, 3, 8), key="date_lun")
-    st.sidebar.divider()
-    st.sidebar.subheader("🎯 Precisión (evitar falsos positivos)")
-    st.sidebar.caption("LUN puede traer noticias donde tu palabra solo aparece en sidebar/relacionados, no en la nota central.")
-    modo_lun = st.sidebar.radio("Filtrar por contexto:", ["Sin filtro (Google tal cual)", "Solo si palabra está en titular (recomendado)", "Validar en cuerpo (scraping, lento)"], index=1, key="modo_lun")
-    modo_map = {"Sin filtro (Google tal cual)": "ninguno", "Solo si palabra está en titular (recomendado)": "titular", "Validar en cuerpo (scraping, lento)": "cuerpo"}
-    modo_val = modo_map[modo_lun]
     btn_lun = st.sidebar.button("🔎 Buscar en LUN", type="primary", use_container_width=True)
     if "df_lun" not in st.session_state:
         st.session_state.df_lun = pd.DataFrame(columns=["Fecha","Medio","Titular","Enlace Directo"])
-    if "lun_descartados" not in st.session_state:
-        st.session_state.lun_descartados = 0
     if btn_lun:
         if not keyword_lun.strip():
             st.sidebar.warning("Ingresa palabra clave.")
@@ -256,33 +248,18 @@ elif menu == "🗞️ Buscador Las Últimas Noticias (LUN)":
                 df, err = search_google_news("lun.com", keyword_lun.strip(), year_lun, use_exact_lun, exact_date_lun.strftime("%Y-%m-%d") if use_exact_lun else "")
                 if err:
                     st.error(f"Error: {err}")
-                    df = pd.DataFrame(columns=["Fecha","Medio","Titular","Enlace Directo"])
-                # Refinamiento por contexto
-                if not df.empty and modo_val != "ninguno":
-                    df_f, descartados = filtrar_por_contexto(df, keyword_lun.strip(), modo_val)
-                    st.session_state.lun_descartados = descartados
-                    df = df_f
-                else:
-                    st.session_state.lun_descartados = 0
                 st.session_state.df_lun = df
     df_res_lun = st.session_state.df_lun
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     c1.metric("Resultados Verificados", len(df_res_lun))
-    c2.metric("Descartados (fuera de contexto)", st.session_state.get("lun_descartados", 0))
-    c3.metric("Fuente", "LUN")
-    st.caption(f"Query: `site:lun.com {keyword_lun} after:{year_lun}-01-01 before:{year_lun}-12-31` — via news.google.com/rss | Modo: `{modo_lun}` | Nota: Google indexa lun.com pero el link es wrapper news.google.com; validación cuerpo usa titular como fallback.")
-    if modo_val == "cuerpo":
-        st.warning("⚠️ 'Validar en cuerpo' descarga cada noticia (puede tardar 10-20s) y LUN es JS/papél - si falla, se usa titular como respaldo.")
+    c2.metric("Fuente", "Las Últimas Noticias (LUN)")
+    st.caption(f"Query: `site:lun.com {keyword_lun} after:{year_lun}-01-01 before:{year_lun}-12-31` — via news.google.com/rss (hl=es-419, gl=CL)")
     st.divider()
     st.subheader("📋 Tabla LUN — Histórico")
     if df_res_lun.empty:
-        st.info("💡 Configura palabra/año y presiona **Buscar en LUN**. Si elegiste 'Solo titular' y ves 0, prueba 'Sin filtro' o un término más general ('violencia' > 'femicidio' para LUN).")
-        if st.session_state.get("lun_descartados",0) > 0:
-            st.caption(f"Se descartaron {st.session_state.lun_descartados} noticias donde '{keyword_lun}' no estaba en titular/cuerpo.")
+        st.info("💡 Configura palabra/año y presiona **Buscar en LUN**.")
     else:
         st.dataframe(df_res_lun, column_config={"Enlace Directo": st.column_config.LinkColumn("Abrir Noticia", display_text="Abrir Enlace")}, use_container_width=True, hide_index=True)
-        if st.session_state.get("lun_descartados",0) > 0:
-            st.caption(f"🔍 Filtrados {st.session_state.lun_descartados} falsos positivos — palabra fuera del titular/cuerpo principal.")
         try:
             xlsx = to_excel(df_res_lun, "Resultados LUN")
             st.download_button("📥 Descargar Excel LUN (hipervínculos)", data=xlsx, file_name=f"lun_historico_{keyword_lun.strip().replace(' ','_')}_{year_lun}.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", use_container_width=True, type="primary", key="dl_lun_hist")
